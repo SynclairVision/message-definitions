@@ -12,6 +12,9 @@ area definitions and rule area references in the mission body and optional
 `active_areas` in the JSON run report. The `mission_command_steps` capability
 adds the compatible `mission_commands` catalog to discovery, `command` actions
 to the mission body, and an optional active command `rule_event` to run reports.
+When advertised in the operation list, `missions.run_history` is a separate
+read of recent rule decisions for the exact run ID. It uses the existing
+transfer frames and leaves regular `missions.run_status` replies unchanged.
 
 | ID | Message | Full payload bytes | CRC extra |
 | --- | --- | --- | --- |

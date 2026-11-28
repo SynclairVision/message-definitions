@@ -124,6 +124,7 @@ and survives its transport reconnects; it is not authentication.
 | `missions.import_route` | `name`, optional positive `acceptance_radius_m`. | `{mission_id, revision: 1}` for a one-time import of DCLink's stored route. |
 | `missions.start` | `mission_id`, exact saved `revision`, and `vehicle_system_id` (1–255). | `{run}` with a new run ID and queued state, pending runtime admission. |
 | `missions.run_status` | Empty. | `{fresh, execution, run}`. Latest run on this runtime boot or null, plus current start readiness. |
+| `missions.run_history` | Exact `run_id` (UUIDv4). | `{run_id, omitted, events}`. The latest run's recent rule decisions. |
 | `missions.cancel` | Exact `run_id`. | `{run}` with cancellation requested, or the retained state of that cancellation. |
 
 Rename is an update of `name`. Duplicate/Save as copy is a create using the draft
@@ -355,6 +356,45 @@ is pending. The planner reports `completed` or an in-flight `canceled` after
 confirmed handoff. The operator controls are Start, status and Cancel. The
 planner resumes the route automatically after a successful command step.
 
+### Recent rule decisions
+
+A runtime with execution can advertise `missions.run_history` in its operations.
+Read it on demand for the run ID obtained from status or Start. The request
+accepts the exact UUIDv4 of the latest run, whether active or finished. A missing
+run or a different ID returns `not_found` with `reason: "run_not_found"`. Each
+reply reads the same boot-scoped runtime as status. A newer run or DCLink restart
+replaces or clears this history. Regular status replies stay small, and the
+history read leaves execution and the saved library untouched.
+
+On success, `events` holds the latest eight resolved decisions in chronological
+order. `omitted` is the nonnegative integer count of earlier entries evicted
+from this run. A run with no resolved checks returns an empty list and zero
+omitted entries. Fields use the admitted mission revision even if the library
+changes while it runs.
+
+| Event field | Meaning |
+| --- | --- |
+| `elapsed_s` | Whole monotonic seconds elapsed in the run, from 0 to 4294967295. |
+| `rule_number` | The rule's saved order, numbered from 1 to 16. |
+| `trigger` | `waypoint_reached`, `leg_started`, or `leg_progress`. |
+| `waypoint_number` | 1–1000. The arrival waypoint for `waypoint_reached` or the origin waypoint for a leg. The destination of a leg is the next waypoint. |
+| `outcome` | `matched` when selected for execution, or `skipped` when the rule's check finishes without selecting it. |
+| `reason` | A stable explanation code from the table below. |
+| `percent` | Optional integer from 0 to 100. Included for a leg percentage rule and omitted for Anywhere. |
+| `area_name` | Optional saved name of the rule's area condition, using the mission area label bounds. |
+| `class_id` | Optional exact class from the rule's detection condition, from 0 to 32767. Omitted for a rule that accepts any detection. |
+
+| Outcome | Reasons |
+| --- | --- |
+| `matched` | `no_conditions`, `detection_matched`, `area_matched`, `detection_and_area_matched`. |
+| `skipped` | `outside_area`, `no_detection` (no fresh classified detection), `class_not_detected` (other classes only), `progress_not_reached` (the leg ended before the specified percentage was observed). |
+
+Waypoint, leg-start, and percentage rules report their one-shot decision.
+An Anywhere rule reports its first match or a single skip when the leg ends.
+Intermediate unmatched samples and checks the aircraft never got to evaluate
+produce no entries. A match records that the step sequence was selected. Use
+the run's status and current step to see whether execution finished or stopped.
+
 ## Waypoint and leg rules
 
 Each rule has a lowercase UUIDv4 `id`, one `trigger`, and an ordered `actions`
@@ -508,3 +548,8 @@ simulation before operational evaluation:
   during the turn and verify confirmed Hold. With synthetic stale heading or
   an expired deadline, check that the failure requests Hold and later steps
   are skipped.
+- For a selected run, read recent rule decisions between ordinary status polls.
+  A matched rule and a skipped rule show their saved positions and reasons.
+  Repeated reads return the same decisions until new checks resolve. More than
+  eight decisions retain the newest entries and report the omitted count. A
+  different run ID fails explicitly.
