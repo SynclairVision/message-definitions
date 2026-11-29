@@ -184,6 +184,9 @@ The operation list advertises `missions.detection_catalog` and the behavior
 library operations when available. Editors use the catalog capability to save
 named conditions, and use behavior operations for reusable sequences. A rule
 and its saved steps remain ordinary mission content.
+
+`mission_observation_actions` advertises support for `mark_sighting`,
+`capture_image`, and `observe` in rules and reusable sequences.
 The service advertises `max_document_bytes: 262144`, `max_waypoints: 1000`,
 `max_name_characters: 80`, `max_list_page: 50`, and a MAVLink `max_chunk_bytes`
 no greater than 160.
@@ -487,10 +490,13 @@ Cancel, telemetry checks and safety handoff still apply.
 | Notify | `type: "notify"`, `text` | Record an operator message and continue to the next step. Text is 1–100 Unicode scalar values without surrounding whitespace, edge BOMs, or C0/C1 control characters. |
 | Wait at waypoint | `type: "wait"`, `duration_s` | Keep the reached waypoint as the current navigation target for 1–60 whole seconds, then continue to the next step. Available only on waypoint arrival. |
 | Run compatible command | `type: "command"`, `command_id` | Pause route progress, run the selected command within the saved mission, then continue to the next step on success. Available at waypoint and leg triggers. |
+| Mark sighting | `type: "mark_sighting"` | Save the aircraft's position at the sighting as an onboard JSON record. A named rule includes its saved class label. |
+| Capture image | `type: "capture_image"` | Hold the current position while saving one decoded JPEG from the onboard DigiView stream. |
+| Observe for a set time | `type: "observe"`, `duration_s` | Hold the position where this step starts for 1–60 whole seconds, then continue. |
 
 Rules that become eligible together run in saved order. Each rule runs at most
-once per execution, with a combined wait budget of at most 300 seconds per
-mission. For example, an arrival rule can notify, wait five seconds, and
+once per execution, with a combined wait and observation budget of at most
+300 seconds per mission. For example, an arrival rule can notify, wait five seconds, and
 notify again before the next leg begins. Wait uses the same aircraft ownership
 and readiness checks as normal route motion. Cancel and safety handoff apply
 during the wait and any command step.
@@ -515,6 +521,29 @@ contains `rule_id`, `action_index` (starting at 1 within the rule), `type`
 event also includes `command_id`. Each notification is logged by DCLink.
 `last_notification` retains the latest notification for this run and includes
 `rule_id`, `action_index`, `type: "notify"` and `text`.
+
+### Observation results
+
+Observation actions are available at waypoints and on legs. Capture holds the
+current position until the JPEG is saved or its eight-second deadline expires.
+Observe starts counting once fresh position is within 5 m horizontally and 2 m
+vertically of its captured position. It has up to ten additional seconds to
+acquire and maintain that position. Mark sighting waits up to three seconds for
+its local record to be saved. A failed observation output or timeout ends the
+run through the existing Hold handoff. Cancel and pilot takeover stop pending
+work and leave completed artifacts available.
+
+The active `run.rule_event` uses the action type, `rule_id`, `action_index`, and
+`remaining_s`. Observe also includes its saved `duration_s`. History can add
+an `observations` array of the latest eight completed observation actions in
+chronological order. Each entry has the action type, `rule_id`, `action_index`,
+`elapsed_s`, and `latitude_deg`, `longitude_deg`, `altitude_m` above HOME. The
+location is the aircraft position at step start. An Observe entry carries
+`duration_s`. A capture entry carries `image_name`. A Mark sighting entry carries
+`sighting_name` and may carry `class_label`. `run.last_sighting` carries that
+same sighting record for the map marker. The history and marker belong to the
+current or latest run. The JSON and JPEG files are retained onboard in a
+directory named for the run ID.
 
 ## Geographic behavior areas
 

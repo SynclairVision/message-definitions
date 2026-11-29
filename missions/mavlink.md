@@ -18,6 +18,9 @@ transfer frames and leaves regular `missions.run_status` replies unchanged.
 `missions.detection_catalog` and the reusable sequence operations use the same
 JSON exchange. Named rules store the class binding in the version-2 document.
 Execution reports the verified preset in `execution.detection_model` when available.
+`mission_observation_actions` adds three version-2 action types, optional
+observation details in run history, and the latest sighting in run status.
+Image files stay onboard and the reply carries their generated names.
 
 | ID | Message | Full payload bytes | CRC extra |
 | --- | --- | --- | --- |

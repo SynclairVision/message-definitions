@@ -3,7 +3,7 @@
   "$id": "https://raw.githubusercontent.com/SynclairVision/message-definitions/dev-0.8-qgc-missions/missions/mission.schema.json",
   "title": "DCLink mission content version 2",
   "description": "Editable mission content, separate from the service-assigned mission ID and revision. Saving content does not authorize execution.",
-  "$comment": "The service also checks duplicate object keys, finite numbers, unique waypoint, rule and area IDs, valid waypoint and area references, consecutive leg endpoints, simple polygons with nonzero area and longitude span below 180 degrees, compatible command IDs, a 300-second total wait limit, and a 262144-byte UTF-8 document limit. Execution requires a waypoint and independent readiness checks.",
+  "$comment": "The service also checks duplicate object keys, finite numbers, unique waypoint, rule and area IDs, valid waypoint and area references, consecutive leg endpoints, simple polygons with nonzero area and longitude span below 180 degrees, compatible command IDs, a combined 300-second wait and observation limit, and a 262144-byte UTF-8 document limit. Execution requires a waypoint and independent readiness checks.",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -166,6 +166,9 @@
               },
               {
                 "$ref": "#/$defs/command_step"
+              },
+              {
+                "$ref": "#/$defs/observation_action"
               }
             ]
           }
@@ -184,14 +187,9 @@
         "properties": {
           "actions": {
             "items": {
-              "oneOf": [
-                {
-                  "$ref": "#/$defs/notify"
-                },
-                {
-                  "$ref": "#/$defs/command_step"
-                }
-              ]
+              "not": {
+                "$ref": "#/$defs/wait"
+              }
             }
           }
         }
@@ -375,6 +373,32 @@
         }
       }
     },
+    "observation_action": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["type"],
+          "properties": {
+            "type": {"enum": ["mark_sighting", "capture_image"]}
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["type", "duration_s"],
+          "properties": {
+            "type": {"const": "observe"},
+            "duration_s": {"$ref": "#/$defs/pause_duration"}
+          }
+        }
+      ]
+    },
+    "pause_duration": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 60
+    },
     "wait": {
       "type": "object",
       "additionalProperties": false,
@@ -384,9 +408,7 @@
           "const": "wait"
         },
         "duration_s": {
-          "type": "integer",
-          "minimum": 1,
-          "maximum": 60
+          "$ref": "#/$defs/pause_duration"
         }
       }
     }
