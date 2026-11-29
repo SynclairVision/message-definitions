@@ -116,12 +116,17 @@ and survives its transport reconnects; it is not authentication.
 | Action | Payload | Successful result data |
 | --- | --- | --- |
 | `missions.capabilities` | Empty; the discovery request omits `service_session`. | Session, versions, supported operations, features, limits, readiness, and the mission command catalog when supported. |
-| `missions.list` | Optional opaque `cursor`, `limit` from 1 to 50 (default 50). | `items` of `{mission_id, revision, name, schema_version, waypoint_count}`, `next_cursor` or null. |
+| `missions.list` | Optional opaque `cursor`, `limit` from 1 to 50 (default 50). | `items` of `{mission_id, revision, name, schema_version, waypoint_count}` with optional `detection_models`, `next_cursor` or null. |
 | `missions.get` | `mission_id`. | Latest complete saved record. |
 | `missions.create` | `mission` content. | `{mission_id, revision: 1}`. |
 | `missions.update` | `mission_id`, `expected_revision`, complete `mission`. | `{mission_id, revision}` for the committed content. |
 | `missions.delete` | `mission_id`, `expected_revision`. | Deleted ID and revision. An admitted run retains its own snapshot. |
 | `missions.import_route` | `name`, optional positive `acceptance_radius_m`. | `{mission_id, revision: 1}` for a one-time import of DCLink's stored route. |
+| `missions.detection_catalog` | Empty. | `{model, classes}` for selecting named detection conditions. |
+| `missions.list_behaviors` | Empty. | `items` of `{behavior_id, name, waypoint_only}`. |
+| `missions.get_behavior` | `behavior_id`. | `{behavior_id, name, actions}`. |
+| `missions.create_behavior` | `name`, `actions`. | `{behavior_id, name, actions}`. |
+| `missions.delete_behavior` | `behavior_id`. | `{behavior_id}`. |
 | `missions.start` | `mission_id`, exact saved `revision`, and `vehicle_system_id` (1–255). | `{run}` with a new run ID and queued state, pending runtime admission. |
 | `missions.run_status` | Empty. | `{fresh, execution, run}`. Latest run on this runtime boot or null, plus current start readiness. |
 | `missions.run_history` | Exact `run_id` (UUIDv4). | `{run_id, omitted, events}`. The latest run's recent rule decisions. |
@@ -174,6 +179,11 @@ retrying a write with command steps, including Save as copy, requires the
 feature and each referenced command in the current catalog. DCLink validates
 each command against its mission catalog when accepting the document. Earlier
 version 2 documents remain valid.
+
+The operation list advertises `missions.detection_catalog` and the behavior
+library operations when available. Editors use the catalog capability to save
+named conditions, and use behavior operations for reusable sequences. A rule
+and its saved steps remain ordinary mission content.
 The service advertises `max_document_bytes: 262144`, `max_waypoints: 1000`,
 `max_name_characters: 80`, `max_list_page: 50`, and a MAVLink `max_chunk_bytes`
 no greater than 160.
@@ -383,6 +393,7 @@ changes while it runs.
 | `percent` | Optional integer from 0 to 100. Included for a leg percentage rule and omitted for Anywhere. |
 | `area_name` | Optional saved name of the rule's area condition, using the mission area label bounds. |
 | `class_id` | Optional exact class from the rule's detection condition, from 0 to 32767. Omitted for a rule that accepts any detection. |
+| `class_label` | Optional label from a named detection condition. Use it as the display name for the accompanying `class_id`. |
 
 | Outcome | Reasons |
 | --- | --- |
@@ -430,6 +441,39 @@ integer class ID from the camera model, from 0 to 32767. While a mission uses
 conditions, DCLink polls its configured DigiView for a complete classified
 detection snapshot. A detection is fresh for at most 1.5 seconds. Empty reports
 clear presence. The route continues while a rule waits for a match.
+
+For a named class, save `model` and `class_label` with `class_id` in the same
+condition. `model` is the DigiView scan preset name, with a UTF-8 length of
+1–15 bytes. `class_label` is a clean label of 1–128 Unicode scalar values.
+`missions.detection_catalog` returns the available preset in `model` and its
+ordered `{class_id, label}` entries in `classes`. Use the returned zero-based
+ID directly. DCLink reads names from the existing DigiView configuration and
+converts its one-based `ID:name` entries. When no preset can be identified,
+`model` is `null`. A preset without usable names has an empty `classes` list.
+Maintenance uses the configured preset for offline editing.
+
+Mission summaries include `detection_models` for revisions with named
+conditions. When a fresh camera reply is available, the execution status
+includes `detection_model`. Before queueing a run, DCLink requires the reported
+preset and stored class mapping to match each saved named condition. A failed
+check returns `detection_model_unavailable`, `detection_model_mismatch`, or
+`detection_class_mismatch`. A condition with only a numeric class ID or with any
+detection uses the ordinary detection rules above.
+
+### Reusable sequences
+
+QGC and Maintenance share a library of up to 32 sequences in DCLink's local
+SQLite database. A behavior has a UUIDv4 `behavior_id`, a clean name of 1–48
+Unicode scalar values, and one to four ordered mission actions. Names are
+unique ignoring case. A sequence with a wait is `waypoint_only`. The same
+action and command validation applies when storing a sequence and when saving
+it in a rule.
+
+An editor loads a sequence by ID and copies its actions into the selected
+draft rule. Saving the mission commits those actions as part of its revision.
+Deleting a library sequence leaves the copied actions available in saved
+missions and drafts. Behavior create and delete are mutation operations and
+use the same request receipt rules as mission saves.
 
 Set `area_id` to the ID of a saved area to require the aircraft's current
 horizontal position to be inside it. This combines with a detection condition

@@ -15,6 +15,9 @@ to the mission body, and an optional active command `rule_event` to run reports.
 When advertised in the operation list, `missions.run_history` is a separate
 read of recent rule decisions for the exact run ID. It uses the existing
 transfer frames and leaves regular `missions.run_status` replies unchanged.
+`missions.detection_catalog` and the reusable sequence operations use the same
+JSON exchange. Named rules store the class binding in the version-2 document.
+Execution reports the verified preset in `execution.detection_model` when available.
 
 | ID | Message | Full payload bytes | CRC extra |
 | --- | --- | --- | --- |
