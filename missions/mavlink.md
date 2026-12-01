@@ -20,6 +20,8 @@ JSON exchange. Named rules store the class binding in the version-2 document.
 Execution reports the verified preset in `execution.detection_model` when available.
 `mission_observation_actions` adds three version-2 action types, optional
 observation details in run history, and the latest sighting in run status.
+`mission_settings` advertises the optional mission settings object in the same
+JSON transfer, including the GPS age limit for area rules.
 Image files stay onboard and the reply carries their generated names.
 
 | ID | Message | Full payload bytes | CRC extra |

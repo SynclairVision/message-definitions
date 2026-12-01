@@ -45,8 +45,9 @@ require a current detection, aircraft presence inside a drawn area, or both.
 | `acceptance_radius_m` | Finite positive metres for that waypoint. The editor initially offers 30 m and exposes the value. |
 | `rules` | Ordered list of 0–16 rules. An empty list gives normal waypoint navigation. |
 | `areas` | Ordered list of 0–8 geographic behavior areas. |
+| `settings` | Optional object containing `area_gps_max_age_s`, a whole number of seconds from 0 to 2147483647. Omission or 0 disables the additional GPS check. |
 
-All listed fields are required. Unknown fields, duplicate JSON object keys,
+The fields above are required except for `settings`. Unknown fields, duplicate JSON object keys,
 non-finite numbers, and unsupported versions are invalid on save. The schema
 validates structure. The service also checks unique waypoint, rule and area IDs,
 waypoint and area references, polygon geometry, command compatibility, the wait
@@ -170,6 +171,8 @@ supported `operations`, and the features `waypoint_routes` and `waypoint_rules`.
 documents using either addition. `mission_behavior_areas` advertises support
 for area definitions, rule references, and area status. Clients require it to
 save any document with areas or rules that reference them.
+`mission_settings` advertises support for the optional mission settings object.
+Clients require it to save or retry a mutation containing `settings`.
 `mission_command_steps` advertises the `command` step and adds a
 `mission_commands` array of `{id, label}` to capability discovery. `id` is the
 canonical saved command ID and `label` is the pilot-facing name. The catalog is
@@ -303,8 +306,8 @@ Capabilities advertise `transports: ["local_helper"]` and the six operations
 capabilities, list, get, create, update and delete, with `schema_versions: [2]`
 and the `waypoint_rules`, `mission_detection_rules`, `mission_behavior_areas`
 and `mission_command_steps` editing features. The helper advertises the shared
-`mission_commands` catalog and validates and stores the rules and areas. The
-running planner evaluates them during a run.
+`mission_commands` catalog and `mission_settings` capability. It validates and
+stores rules, areas and settings. The running planner applies them during a run.
 The response echoes action, client/request IDs, `library_id`, `result` and
 `data`. Input is limited to 270336 bytes and logical output to 264192 bytes.
 A replaced library with a different identity returns `stale_library` and its
@@ -401,7 +404,7 @@ changes while it runs.
 | Outcome | Reasons |
 | --- | --- |
 | `matched` | `no_conditions`, `detection_matched`, `area_matched`, `detection_and_area_matched`. |
-| `skipped` | `outside_area`, `no_detection` (no fresh classified detection), `class_not_detected` (other classes only), `progress_not_reached` (the leg ended before the specified percentage was observed). |
+| `skipped` | `outside_area`, `no_recent_area_gps` (no recent valid GPS report from the admitted autopilot), `no_detection` (no fresh classified detection), `class_not_detected` (other classes only), `progress_not_reached` (the leg ended before the specified percentage was observed). |
 
 Waypoint, leg-start, and percentage rules report their one-shot decision.
 An Anywhere rule reports its first match or a single skip when the leg ends.
@@ -484,6 +487,12 @@ when both are present. Waypoint arrival, leg start and percentage rules check
 both conditions once at their event. A wait that starts after a match continues
 for its saved duration if the aircraft drifts outside the area. The original
 Cancel, telemetry checks and safety handoff still apply.
+
+With positive `settings.area_gps_max_age_s`, an area condition also requires a
+GPS report received within that age from the admitted autopilot with a 3D fix
+or better. The navigation position still determines polygon membership. A
+missing or stale report leaves the area condition unmatched. An anywhere-on-leg
+rule keeps checking while that leg is active.
 
 | Step | Action fields | Behavior |
 | --- | --- | --- |

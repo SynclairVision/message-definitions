@@ -27,6 +27,20 @@
       "const": "relative_home",
       "description": "Metres above the admitted aircraft HOME altitude, not terrain clearance. HOME availability is checked before execution."
     },
+    "settings": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["area_gps_max_age_s"],
+      "properties": {
+        "area_gps_max_age_s": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2147483647,
+          "default": 0,
+          "description": "Maximum age in seconds of a valid GPS report from the admitted autopilot when evaluating an area rule. Zero disables the additional GPS check."
+        }
+      }
+    },
     "waypoints": {
       "type": "array",
       "description": "Ordered route. Empty saved drafts are allowed. Waypoint IDs must be unique within the mission; the service checks ID uniqueness because JSON Schema cannot express uniqueness of one object property.",
