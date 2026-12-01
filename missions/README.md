@@ -46,8 +46,9 @@ require a current detection, aircraft presence inside a drawn area, or both.
 | `rules` | Ordered list of 0–16 rules. An empty list gives normal waypoint navigation. |
 | `areas` | Ordered list of 0–8 geographic behavior areas. |
 | `settings` | Optional object containing `area_gps_max_age_s`, a whole number of seconds from 0 to 2147483647. Omission or 0 disables the additional GPS check. |
+| `repeat_sections` | Optional array of inclusive waypoint ranges. Each stores `first_waypoint_id`, `last_waypoint_id` and `passes` (2–500 total, including the first). |
 
-The fields above are required except for `settings`. Unknown fields, duplicate JSON object keys,
+The fields above are required except for `settings` and `repeat_sections`. Unknown fields, duplicate JSON object keys,
 non-finite numbers, and unsupported versions are invalid on save. The schema
 validates structure. The service also checks unique waypoint, rule and area IDs,
 waypoint and area references, polygon geometry, command compatibility, the wait
@@ -173,6 +174,9 @@ for area definitions, rule references, and area status. Clients require it to
 save any document with areas or rules that reference them.
 `mission_settings` advertises support for the optional mission settings object.
 Clients require it to save or retry a mutation containing `settings`.
+`mission_repeat_sections` advertises the repeat section array and optional
+run progress fields. Clients require it to save or retry a mutation containing
+`repeat_sections`.
 `mission_command_steps` advertises the `command` step and adds a
 `mission_commands` array of `{id, label}` to capability discovery. `id` is the
 canonical saved command ID and `label` is the pilot-facing name. The catalog is
@@ -363,6 +367,25 @@ Run reports contain `run_id`, `start_request_id`, `mission_id`, `revision`,
 An absent report for an expected run, a stale session, or `fresh: false` means
 the client should treat that run's state as unknown.
 
+A route with repeats reports total visits in `waypoint_count` and completed
+visits in `waypoints_reached`. It also reports `route_waypoint_count`, the
+number of saved waypoints, and `route_waypoint_number`, the one-based number
+of the current visit's waypoint while one remains. Inside a repeated range,
+`repeat` carries one-based `first_waypoint`, `last_waypoint`, `pass` and
+`passes`. Rule history uses the saved waypoint numbers.
+
+### Repeat sections
+
+The first endpoint must precede the last. Sections may be adjacent and cannot
+overlap or share an endpoint. After a pass DCLink travels directly from the
+last waypoint back to the first, until the selected total number of passes
+is reached. A route can have up to 1000 visits including repeats.
+Waypoint and forward-leg rules inside the section are evaluated on each pass.
+The return leg has no leg rules. The 300-second wait and loiter budget counts
+every planned pass. Observation results on repeated routes carry a one-based
+`visit_number`, and saved filenames include `-v<visit_number>` before their
+extension. Cancel uses the normal confirmed Hold handoff on any pass.
+
 The planner uses the aircraft's existing external-control and Hold lifecycle.
 Progress requires fresh feedback inside each waypoint's horizontal acceptance
 radius and within 2 m vertically. The final waypoint requests Hold after its
@@ -504,7 +527,7 @@ rule keeps checking while that leg is active.
 | Loiter here | `type: "observe"`, `duration_s` | Hold the position where this step starts for 1–60 whole seconds, then continue. |
 
 Rules that become eligible together run in saved order. Each rule runs at most
-once per execution, with a combined wait and loiter budget of at most
+once per applicable visit, with a combined wait and loiter budget of at most
 300 seconds per mission. For example, an arrival rule can notify, wait five seconds, and
 notify again before the next leg begins. Wait uses the same aircraft ownership
 and readiness checks as normal route motion. Cancel and safety handoff apply

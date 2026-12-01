@@ -50,9 +50,29 @@
         "$ref": "#/$defs/waypoint"
       }
     },
+    "repeat_sections": {
+      "type": "array",
+      "description": "Optional non-overlapping inclusive ranges in route order. The service validates references, overlap and the expanded route and time limits.",
+      "maxItems": 500,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["first_waypoint_id", "last_waypoint_id", "passes"],
+        "properties": {
+          "first_waypoint_id": {"$ref": "#/$defs/id"},
+          "last_waypoint_id": {"$ref": "#/$defs/id"},
+          "passes": {
+            "type": "integer",
+            "minimum": 2,
+            "maximum": 500,
+            "description": "Total traversals including the first."
+          }
+        }
+      }
+    },
     "rules": {
       "type": "array",
-      "description": "Ordered rules. Each eligible rule runs at most once per run. Rules that become eligible together run in saved order.",
+      "description": "Ordered rules. Each eligible rule runs at most once per applicable visit. Rules that become eligible together run in saved order.",
       "maxItems": 16,
       "items": {
         "$ref": "#/$defs/rule"
