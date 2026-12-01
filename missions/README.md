@@ -130,6 +130,8 @@ and survives its transport reconnects; it is not authentication.
 | `missions.create_behavior` | `name`, `actions`. | `{behavior_id, name, actions}`. |
 | `missions.delete_behavior` | `behavior_id`. | `{behavior_id}`. |
 | `missions.start` | `mission_id`, exact saved `revision`, and `vehicle_system_id` (1–255). | `{run}` with a new run ID and queued state, pending runtime admission. |
+| `missions.resume_preview` | Stopped `run_id`, `mission_id`, `revision`, `vehicle_system_id`, and `mode` (`next`, `last`, or `closest`). | Reviewed visit and waypoint numbers, rejoin coordinates, skipped visits, and optional pass numbers. Read only. |
+| `missions.resume` | Same as preview, plus the reviewed `visit_number`. | `{run}` with a new queued run ID and `resume_run_id` identifying its source. |
 | `missions.run_status` | Empty. | `{fresh, execution, run}`. Latest run on this runtime boot or null, plus current start readiness. |
 | `missions.run_history` | Exact `run_id` (UUIDv4). | `{run_id, omitted, events}`. The latest run's recent rule decisions. |
 | `missions.cancel` | Exact `run_id`. | `{run}` with cancellation requested, or the retained state of that cancellation. |
@@ -368,6 +370,17 @@ Run reports contain `run_id`, `start_request_id`, `mission_id`, `revision`,
 `interrupted` and `failed`. The latest report is kept in memory for this boot.
 An absent report for an expected run, a stale session, or `fresh: false` means
 the client should treat that run's state as unknown.
+
+An eligible canceled or pilot-interrupted run reports `resumable: true`. The
+checkpoint is in memory for the latest run. Continuation requires the same
+saved revision, aircraft and HOME and ordinary runtime admission. It starts
+only on explicit confirmation. Review `visit_number`, `waypoint_number`,
+`skipped_visits`, the target coordinates and optional `pass_number` and
+`passes` before committing. A different target at confirmation returns
+`resume_target_changed`. The request receipt prevents duplicate launch.
+The direct rejoin carries no leg rules. Resolved rules are not replayed at a
+revisited waypoint or on an interrupted leg. Unfinished actions are abandoned.
+On the new run the visit cursor includes any visits skipped by the rejoin.
 
 A route with repeats reports total visits in `waypoint_count` and completed
 visits in `waypoints_reached`. It also reports `route_waypoint_count`, the

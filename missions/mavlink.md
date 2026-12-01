@@ -28,6 +28,10 @@ JSON transfer, including the GPS age limit for area rules.
 field and the finish-action reasons in the JSON run report.
 `mission_repeat_sections` advertises repeat ranges in the mission JSON and
 the current range and pass in the JSON run report.
+The runtime advertises `missions.resume_preview` and `missions.resume` in
+discovery. Both use the same JSON transfer as Start. Resume is a boot-session
+mutation. Reconcile an uncertain result by matching the new run’s
+`start_request_id` and `resume_run_id` in status.
 Image files stay onboard and the reply carries their generated names.
 
 | ID | Message | Full payload bytes | CRC extra |
