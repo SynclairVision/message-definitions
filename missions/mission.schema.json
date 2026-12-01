@@ -339,7 +339,17 @@
           "description": "Canonical ID from the DCLink mission command catalog. The service checks compatibility.",
           "maxLength": 64,
           "pattern": "^[a-z][a-z0-9_]*(/[a-z][a-z0-9_]*)*(?![\\s\\S])"
+        },
+        "heading_deg": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 359,
+          "default": 0,
+          "description": "Absolute heading in degrees clockwise from north for copter/rotate_heading."
         }
+      },
+      "dependentSchemas": {
+        "heading_deg": {"properties": {"command_id": {"const": "copter/rotate_heading"}}}
       }
     },
     "area": {

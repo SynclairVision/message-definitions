@@ -498,13 +498,13 @@ rule keeps checking while that leg is active.
 | --- | --- | --- |
 | Notify | `type: "notify"`, `text` | Record an operator message and continue to the next step. Text is 1–100 Unicode scalar values without surrounding whitespace, edge BOMs, or C0/C1 control characters. |
 | Wait at waypoint | `type: "wait"`, `duration_s` | Keep the reached waypoint as the current navigation target for 1–60 whole seconds, then continue to the next step. Available only on waypoint arrival. |
-| Run compatible command | `type: "command"`, `command_id` | Pause route progress, run the selected command within the saved mission, then continue to the next step on success. Available at waypoint and leg triggers. |
+| Run compatible command | `type: "command"`, `command_id`, optional `heading_deg` for `copter/rotate_heading` | Pause route progress, run the selected command within the saved mission, then continue to the next step on success. Available at waypoint and leg triggers. |
 | Mark sighting | `type: "mark_sighting"` | Save the aircraft's position at the sighting as an onboard JSON record. A named rule includes its saved class label. |
 | Capture image | `type: "capture_image"` | Hold the current position while saving one decoded JPEG from the onboard DigiView stream. |
-| Observe for a set time | `type: "observe"`, `duration_s` | Hold the position where this step starts for 1–60 whole seconds, then continue. |
+| Loiter here | `type: "observe"`, `duration_s` | Hold the position where this step starts for 1–60 whole seconds, then continue. |
 
 Rules that become eligible together run in saved order. Each rule runs at most
-once per execution, with a combined wait and observation budget of at most
+once per execution, with a combined wait and loiter budget of at most
 300 seconds per mission. For example, an arrival rule can notify, wait five seconds, and
 notify again before the next leg begins. Wait uses the same aircraft ownership
 and readiness checks as normal route motion. Cancel and safety handoff apply
@@ -512,10 +512,11 @@ during the wait and any command step.
 
 Command IDs contain up to 64 characters. Use lowercase slash-separated
 segments that start with a letter and continue with letters, ASCII digits, or
-underscores. Each step stores only its command ID, and DCLink supplies its
-bounded implementation. The current catalog contains **Face north**
-(`copter/rotate_north`). It holds the current captured position and altitude
-while turning north. The mission retains movement ownership and normal flight
+underscores. **Turn to heading** (`copter/rotate_heading`) accepts an optional
+`heading_deg` from 0 to 359 whole degrees clockwise from
+north. Omission defaults to 0. **Face north** (`copter/rotate_north`) takes
+no arguments. Both hold the current captured position and altitude
+while turning. The mission retains movement ownership and normal flight
 eligibility checks. The step has a 20-second deadline and completes when fresh
 heading and position feedback confirm the turn and the hold. The planner then
 finishes the remaining steps and resumes the current waypoint or leg. Timeout
@@ -527,7 +528,8 @@ path as Cancel during route navigation.
 A run report may include `rule_event` while a wait or command is active. It
 contains `rule_id`, `action_index` (starting at 1 within the rule), `type`
 (`"wait"` or `"command"`), and whole seconds left in `remaining_s`. A command
-event also includes `command_id`. Each notification is logged by DCLink.
+event also includes `command_id`. Turn to heading reports its resolved
+`heading_deg` in the active event. Each notification is logged by DCLink.
 `last_notification` retains the latest notification for this run and includes
 `rule_id`, `action_index`, `type: "notify"` and `text`.
 
@@ -535,7 +537,7 @@ event also includes `command_id`. Each notification is logged by DCLink.
 
 Observation actions are available at waypoints and on legs. Capture holds the
 current position until the JPEG is saved or its eight-second deadline expires.
-Observe starts counting once fresh position is within 5 m horizontally and 2 m
+Loiter here starts counting once fresh position is within 5 m horizontally and 2 m
 vertically of its captured position. It has up to ten additional seconds to
 acquire and maintain that position. Mark sighting waits up to three seconds for
 its local record to be saved. A failed observation output or timeout ends the
