@@ -24,6 +24,8 @@ Execution reports the verified preset in `execution.detection_model` when availa
 observation details in run history, and the latest sighting in run status.
 `mission_settings` advertises the optional mission settings object in the same
 JSON transfer, including the GPS age limit for area rules.
+`mission_finish_actions` advertises the optional `settings.finish_action`
+field and the finish-action reasons in the JSON run report.
 `mission_repeat_sections` advertises repeat ranges in the mission JSON and
 the current range and pass in the JSON run report.
 Image files stay onboard and the reply carries their generated names.

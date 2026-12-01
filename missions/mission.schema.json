@@ -30,7 +30,7 @@
     "settings": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["area_gps_max_age_s"],
+      "minProperties": 1,
       "properties": {
         "area_gps_max_age_s": {
           "type": "integer",
@@ -38,6 +38,11 @@
           "maximum": 2147483647,
           "default": 0,
           "description": "Maximum age in seconds of a valid GPS report from the admitted autopilot when evaluating an area rule. Zero disables the additional GPS check."
+        },
+        "finish_action": {
+          "enum": ["hold", "rtl", "waypoint_one_hold"],
+          "default": "hold",
+          "description": "Action taken after the last waypoint and its rules finish."
         }
       }
     },

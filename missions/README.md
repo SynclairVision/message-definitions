@@ -45,7 +45,7 @@ require a current detection, aircraft presence inside a drawn area, or both.
 | `acceptance_radius_m` | Finite positive metres for that waypoint. The editor initially offers 30 m and exposes the value. |
 | `rules` | Ordered list of 0–16 rules. An empty list gives normal waypoint navigation. |
 | `areas` | Ordered list of 0–8 geographic behavior areas. |
-| `settings` | Optional object containing `area_gps_max_age_s`, a whole number of seconds from 0 to 2147483647. Omission or 0 disables the additional GPS check. |
+| `settings` | Optional nonempty object containing `area_gps_max_age_s` and/or `finish_action`. GPS age is a whole number of seconds from 0 to 2147483647. Omission or 0 disables the additional GPS check. The finish action is `hold` (default), `rtl`, or `waypoint_one_hold`. |
 | `repeat_sections` | Optional array of inclusive waypoint ranges. Each stores `first_waypoint_id`, `last_waypoint_id` and `passes` (2–500 total, including the first). |
 
 The fields above are required except for `settings` and `repeat_sections`. Unknown fields, duplicate JSON object keys,
@@ -174,6 +174,8 @@ for area definitions, rule references, and area status. Clients require it to
 save any document with areas or rules that reference them.
 `mission_settings` advertises support for the optional mission settings object.
 Clients require it to save or retry a mutation containing `settings`.
+`mission_finish_actions` is required for a mutation containing
+`settings.finish_action`.
 `mission_repeat_sections` advertises the repeat section array and optional
 run progress fields. Clients require it to save or retry a mutation containing
 `repeat_sections`.
@@ -388,11 +390,23 @@ extension. Cancel uses the normal confirmed Hold handoff on any pass.
 
 The planner uses the aircraft's existing external-control and Hold lifecycle.
 Progress requires fresh feedback inside each waypoint's horizontal acceptance
-radius and within 2 m vertically. The final waypoint requests Hold after its
-rules finish. Cancel targets one run and is safe to repeat for that run. It can
+radius and within 2 m vertically. The final waypoint’s rules run before the
+finish action. Hold is the default. `waypoint_one_hold` flies directly to the
+first waypoint at its saved altitude and then requests Hold. It adds no route
+visits and runs no rules on the return. While in transit, the run is
+`running` with reason `mission_returning_to_waypoint_one`.
+`rtl` requests native Return mode and reports `running` with reason
+`mission_rtl_pending` while waiting for a post-request heartbeat confirming
+Return. On confirmed handoff the run is `completed` with reason
+`mission_rtl_confirmed`. The autopilot owns subsequent navigation and landing.
+If Return is unconfirmed after six seconds, the run requests Hold and reports
+`mission_rtl_unconfirmed`. Cancel takes precedence while the finish action is
+pending.
+
+Cancel targets one run and is safe to repeat for that run. It can
 cancel a queued start or request the usual confirmed Hold handoff. `stopping`
 is pending. The planner reports `completed` or an in-flight `canceled` after
-confirmed handoff. The operator controls are Start, status and Cancel. The
+the applicable confirmed handoff. The operator controls are Start, status and Cancel. The
 planner resumes the route automatically after a successful command step.
 
 ### Recent rule decisions
