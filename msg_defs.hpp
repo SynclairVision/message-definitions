@@ -103,6 +103,7 @@ enum PARAM_TYPE : uint8_t {
     CALIBRATION,
     NAVIGATION,
     VIEW_CROP_CAMERA,
+    CENTER_TARGET,
 };
 
 static_assert(CAM_TARGETING == 13, "CAM_TARGETING wire value changed");
@@ -325,6 +326,11 @@ struct single_target_tracking_parameters {
 
     // Appended tail field: request DigiView to lock the current target.
     bool lock_target = false;
+};
+
+// Switch button center target mode
+struct center_target_parameters {
+    uint8_t mode = 0;
 };
 
 struct calibration_parameters {
@@ -780,6 +786,12 @@ inline void pack_single_target_tracking_parameters(
     offset += sizeof(uint8_t);
     const uint8_t lock_target_wire = lock_target ? 1U : 0U;
     memcpy((void *)&msg.data[offset], &lock_target_wire, sizeof(uint8_t));
+}
+
+inline void pack_center_target_parameters(message &msg, uint8_t mode)
+{
+    msg.param_type = CENTER_TARGET;
+    memcpy((void *)&msg.data[0], &mode, sizeof(mode));
 }
 
 inline void pack_calibration_parameters(
@@ -1442,6 +1454,12 @@ inline void unpack_single_target_tracking_parameters(message &raw_msg, single_ta
         memcpy((void *)&lock_target_wire, (void *)&raw_msg.data[offset], sizeof(uint8_t));
         params.lock_target = lock_target_wire != 0;
     }
+}
+
+inline void unpack_center_target_parameters(
+    const message &msg, center_target_parameters &params)
+{
+    std::memcpy(&params.mode, &msg.data[0], sizeof(params.mode));
 }
 
 inline void unpack_calibration_parameters(message &raw_msg, calibration_parameters &params) {

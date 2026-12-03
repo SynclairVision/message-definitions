@@ -477,7 +477,7 @@
             <field type="uint8_t" name="position_quality" enum="SV_POSITION_QUALITY">Estimated position quality.</field>
         </message>
 
-        <message id="40016" name="CENTER_TARGET">
+        <message id="40016" name="CENTER_TARGET_PARAMETERS">
             <description>Report the sender's switch position for the DigiView local display highlight.</description>
             <field type="uint8_t" name="mode" enum="SV_CENTER_TARGET_SWITCH_POSITION">Sender's switch position. Current DigiView receivers ignore undefined values without changing the highlight or refreshing its timeout.</field>
         </message>
