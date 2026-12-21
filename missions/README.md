@@ -194,6 +194,25 @@ feature and each referenced command in the current catalog. DCLink validates
 each command against its mission catalog when accepting the document. Earlier
 version 2 documents remain valid.
 
+`mission_plane_commands` is an optional discovery object keyed by command ID.
+Each value contains `label`, `settings`, and `timeout_s`. Its settings and
+timeout use the same descriptors as `mission_command_settings`. The existing
+`mission_commands` and `mission_command_settings` entries carry Copter commands.
+Both catalogs are available through the runtime and local library helper.
+Editors use the saved aircraft profile to filter choices and retain previously
+saved steps for review after a profile change.
+
+| Plane command | Waypoint-arrival behavior |
+| --- | --- |
+| `plane/orbit_waypoint` | Remain in the autopilot's Guided orbit for `DURATION_S` whole seconds (default 15) inside the waypoint's acceptance radius and at its active altitude. `timeout_s` allows additional time to establish the orbit. |
+| `plane/change_altitude` | Add signed `STEP_M` (default +10 m) to the waypoint's saved relative-home altitude and confirm arrival there. The waypoint remains the orbit center. `timeout_s` limits time to reach the changed altitude. |
+
+Plane commands run only on waypoint arrival. After a step completes, the
+planner continues the rule sequence and then follows the next saved waypoint.
+Auto resolves the actual aircraft at Start. An incompatible command causes
+`mission_command_aircraft_mismatch` with the connected `aircraft_profile`,
+`command_id`, `rule_number`, and `action_index` before guidance starts.
+
 The operation list advertises `missions.detection_catalog` and the behavior
 library operations when available. Editors use the catalog capability to save
 named conditions, and use behavior operations for reusable sequences. A rule
@@ -369,10 +388,10 @@ and above zero.
 | Profile | Start modes | Execution |
 | --- | --- | --- |
 | `px4_copter` | Hold (MAVLink mode LOITER) or Position | PX4 Offboard, with the existing Copter mission actions and finishes. |
-| `ardupilot_plane` | Loiter or Guided | ArduPlane Guided waypoints with the MAVLink navigation backend, including repeat sections and message steps. The default `hold` finish and Cancel hand off to confirmed Loiter. |
+| `ardupilot_plane` | Loiter or Guided | ArduPlane Guided waypoints with the MAVLink navigation backend, repeats, messages, and Plane custom commands. The default `hold` finish and Cancel hand off to confirmed Loiter. |
 
-Plane rejects MyGGNav, other finish actions, steps other than messages, and
-routes with no-fly areas before guidance starts. Continue is available for
+Plane rejects MyGGNav, other finish actions, unsupported steps, and routes
+with no-fly areas before guidance starts. Continue is available for
 eligible Copter runs. `mission_aircraft_mismatch` identifies an incompatible
 saved choice and includes `expected_profile` and `aircraft_profile`.
 Start supplies no automatic arming, takeoff or landing.

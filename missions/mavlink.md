@@ -12,6 +12,8 @@ area definitions and rule area references in the mission body and optional
 `active_areas` in the JSON run report. The `mission_command_steps` capability
 adds the compatible `mission_commands` catalog to discovery, `command` actions
 to the mission body, and an optional active command `rule_event` to run reports.
+Updated runtimes also advertise the `mission_plane_commands` catalog for Plane
+waypoint-arrival steps over the same transport.
 The advertised `copter/rotate_heading` command accepts optional `heading_deg`
 in the action and returns the resolved heading in its `rule_event`.
 When advertised in the operation list, `missions.run_history` is a separate

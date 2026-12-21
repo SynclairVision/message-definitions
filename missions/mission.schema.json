@@ -381,11 +381,38 @@
           "maximum": 359,
           "default": 0,
           "description": "Absolute heading in degrees clockwise from north for copter/rotate_heading."
+        },
+        "command_settings": {
+          "type": "object",
+          "additionalProperties": {"type": "number"},
+          "description": "Settings from the advertised descriptor for the selected command."
+        },
+        "timeout_s": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 2147483647,
+          "default": 20
         }
       },
       "dependentSchemas": {
         "heading_deg": {"properties": {"command_id": {"const": "copter/rotate_heading"}}}
-      }
+      },
+      "allOf": [
+        {
+          "if": {"properties": {"command_id": {"const": "plane/orbit_waypoint"}}},
+          "then": {"properties": {"command_settings": {
+            "additionalProperties": false,
+            "properties": {"DURATION_S": {"type": "integer", "minimum": 1, "maximum": 2147483647, "default": 15}}
+          }}}
+        },
+        {
+          "if": {"properties": {"command_id": {"const": "plane/change_altitude"}}},
+          "then": {"properties": {"command_settings": {
+            "additionalProperties": false,
+            "properties": {"STEP_M": {"type": "number", "default": 10}}
+          }}}
+        }
+      ]
     },
     "area": {
       "type": "object",
