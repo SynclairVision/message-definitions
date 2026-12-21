@@ -26,6 +26,10 @@ observation details in run history, and the latest sighting in run status.
 JSON transfer, including the GPS age limit for area rules.
 `mission_finish_actions` advertises the optional `settings.finish_action`
 field and the finish-action reasons in the JSON run report.
+`mission_aircraft_profile` advertises optional `settings.aircraft_profile`
+and the resolved `aircraft_profile` in JSON run reports. Omitted settings
+select the execution profile automatically. The request, result and data
+frames carry this JSON using the existing transfer.
 `mission_repeat_sections` advertises repeat ranges in the mission JSON and
 the current range and pass in the JSON run report.
 The runtime advertises `missions.resume_preview` and `missions.resume` in

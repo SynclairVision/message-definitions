@@ -43,6 +43,16 @@
           "enum": ["hold", "rtl", "waypoint_one_hold"],
           "default": "hold",
           "description": "Action taken after the last waypoint and its rules finish."
+        },
+        "navigation_backend": {
+          "enum": ["mavlink", "myggnav"],
+          "default": "mavlink",
+          "description": "Navigation source and guidance backend for this mission."
+        },
+        "aircraft_profile": {
+          "enum": ["auto", "px4_copter", "ardupilot_plane"],
+          "default": "auto",
+          "description": "Aircraft allowed to run this mission. Auto selects the connected autopilot and airframe."
         }
       }
     },

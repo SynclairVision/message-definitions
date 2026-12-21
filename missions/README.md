@@ -45,7 +45,7 @@ require a current detection, aircraft presence inside a drawn area, or both.
 | `acceptance_radius_m` | Finite positive metres for that waypoint. The editor initially offers 30 m and exposes the value. |
 | `rules` | Ordered list of 0–16 rules. An empty list gives normal waypoint navigation. |
 | `areas` | Ordered list of 0–8 geographic behavior areas. |
-| `settings` | Optional nonempty object containing `area_gps_max_age_s` and/or `finish_action`. GPS age is a whole number of seconds from 0 to 2147483647. Omission or 0 disables the additional GPS check. The finish action is `hold` (default), `rtl`, or `waypoint_one_hold`. |
+| `settings` | Optional nonempty object containing `area_gps_max_age_s`, `finish_action`, `navigation_backend`, or `aircraft_profile`. GPS age is a whole number of seconds from 0 to 2147483647. Omission or 0 disables the additional GPS check. The finish action is `hold` (default), `rtl`, or `waypoint_one_hold`. The navigation backend is `mavlink` (default) or `myggnav`. The aircraft profile is `auto` (default), `px4_copter`, or `ardupilot_plane`. |
 | `repeat_sections` | Optional array of inclusive waypoint ranges. Each stores `first_waypoint_id`, `last_waypoint_id` and `passes` (2–500 total, including the first). |
 
 The fields above are required except for `settings` and `repeat_sections`. Unknown fields, duplicate JSON object keys,
@@ -178,6 +178,9 @@ save any document with areas or rules that reference them.
 Clients require it to save or retry a mutation containing `settings`.
 `mission_finish_actions` is required for a mutation containing
 `settings.finish_action`.
+`mission_aircraft_profile` advertises support for saving
+`settings.aircraft_profile`, including through the offline local helper.
+An editor can retain the choice in a draft before discovering support.
 `mission_repeat_sections` advertises the repeat section array and optional
 run progress fields. Clients require it to save or retry a mutation containing
 `repeat_sections`.
@@ -356,12 +359,23 @@ Start is retained under the boot-scoped mutation identity. A repeated Start with
 that identity returns the original acceptance and can never launch a second run.
 
 DCLink queues one run at a time and rechecks readiness on the runtime thread.
-The supported profile is an already armed, airborne PX4 multicopter in Hold
-(MAVLink mode LOITER) or Position. The aircraft must match the requested system
-ID, have valid fresh heartbeat, airborne state, HOME and global position, and
-pass existing command and runtime safety admission. Every waypoint must be
-within the configured HOME-relative altitude limits and above zero. Start
-supplies no automatic arming, takeoff or landing.
+It selects the profile using the confirmed autopilot and airframe of the
+requested system ID. A saved explicit profile must match. Both profiles
+require an already armed, airborne aircraft with fresh heartbeat, airborne
+state, HOME and global position and normal runtime safety admission.
+Every waypoint must be within the configured HOME-relative altitude limits
+and above zero.
+
+| Profile | Start modes | Execution |
+| --- | --- | --- |
+| `px4_copter` | Hold (MAVLink mode LOITER) or Position | PX4 Offboard, with the existing Copter mission actions and finishes. |
+| `ardupilot_plane` | Loiter or Guided | ArduPlane Guided waypoints with the MAVLink navigation backend, including repeat sections and message steps. The default `hold` finish and Cancel hand off to confirmed Loiter. |
+
+Plane rejects MyGGNav, other finish actions, steps other than messages, and
+routes with no-fly areas before guidance starts. Continue is available for
+eligible Copter runs. `mission_aircraft_mismatch` identifies an incompatible
+saved choice and includes `expected_profile` and `aircraft_profile`.
+Start supplies no automatic arming, takeoff or landing.
 
 Run reports contain `run_id`, `start_request_id`, `mission_id`, `revision`,
 `name`, `vehicle_system_id`, `state`, `waypoint_id` (null after the last point),
@@ -370,6 +384,8 @@ Run reports contain `run_id`, `start_request_id`, `mission_id`, `revision`,
 `interrupted` and `failed`. The latest report is kept in memory for this boot.
 An absent report for an expected run, a stale session, or `fresh: false` means
 the client should treat that run's state as unknown.
+The run contains the resolved `aircraft_profile` when supplied. Readiness
+may include the resolved profile once the runtime has admitted an aircraft.
 
 An eligible canceled or pilot-interrupted run reports `resumable: true`. The
 checkpoint is in memory for the latest run. Continuation requires the same
